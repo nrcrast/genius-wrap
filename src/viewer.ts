@@ -125,6 +125,10 @@ function openViewer(song: Song, { css, measure = createMeasurer }: ViewerOptions
     layout = { ...layout, size };
     render();
   };
+  const remeasure = () => {
+    measurer = measure(lyrics);
+    render();
+  };
   const fitToScreen = () => {
     fitting = true;
     render();
@@ -145,9 +149,25 @@ function openViewer(song: Song, { css, measure = createMeasurer }: ViewerOptions
     chrome.storage.local.set({ theme }).catch(() => {}); // Still applies to this song.
   };
 
+  // --- Font ---
+  let mono = false;
+  let monoChosen = false;
+  const showFont = () => {
+    viewer.classList.toggle('mono', mono);
+    monoButton.setAttribute('aria-pressed', String(mono));
+  };
+  const toggleMono = () => {
+    mono = !mono;
+    monoChosen = true;
+    showFont();
+    remeasure(); // Every width has changed.
+    chrome.storage.local.set({ mono }).catch(() => {}); // Still applies to this song.
+  };
+
   const smaller = addButton('smaller', 'A−', 'Smaller text (-)', () => changeSize(-1));
   const larger = addButton('larger', 'A+', 'Larger text (+)', () => changeSize(1));
   const fit = addButton('fit', 'Fit', 'Fit to screen (0)', fitToScreen);
+  const monoButton = addButton('mono', 'Mono', 'Monospace text (m)', toggleMono);
   const themeButton = addButton('theme', '', 'Switch light/dark (d)', toggleTheme);
   addButton('close', '✕', 'Close (Esc)', () => close());
 
@@ -169,6 +189,7 @@ function openViewer(song: Song, { css, measure = createMeasurer }: ViewerOptions
     '=': () => changeSize(1),
     '0': fitToScreen,
     d: toggleTheme,
+    m: toggleMono,
     escape: close,
   };
   window.addEventListener(
@@ -202,21 +223,25 @@ function openViewer(song: Song, { css, measure = createMeasurer }: ViewerOptions
   );
 
   showTheme();
-  chrome.storage.local.get('theme').then(
-    ({ theme: saved }) => {
-      if (themeChosen || (saved !== 'light' && saved !== 'dark')) return;
-      theme = saved;
-      showTheme();
+  showFont();
+  remeasure();
+  chrome.storage.local.get(['theme', 'mono']).then(
+    (saved) => {
+      if (signal.aborted) return;
+      if (!themeChosen && (saved.theme === 'light' || saved.theme === 'dark')) {
+        theme = saved.theme;
+        showTheme();
+      }
+      if (!monoChosen && saved.mono === true) {
+        mono = true;
+        showFont();
+        remeasure();
+      }
     },
-    () => {}, // Keep the system theme.
+    () => {}, // Keep the defaults.
   );
-
-  measurer = measure(lyrics);
-  render();
   lyrics.focus({ preventScroll: true });
   document.fonts?.ready.then(() => {
-    if (signal.aborted) return;
-    measurer = measure(lyrics);
-    render();
+    if (!signal.aborted) remeasure();
   });
 }

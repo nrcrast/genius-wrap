@@ -230,6 +230,79 @@ describe('theme', () => {
   });
 });
 
+describe('monospace', () => {
+  const isMono = () => find('.viewer').classList.contains('mono');
+  const pressed = () => find('.mono[aria-pressed]').getAttribute('aria-pressed');
+
+  it('is off by default', async () => {
+    run();
+    await settle();
+    expect([isMono(), pressed()]).toEqual([false, 'false']);
+  });
+  it.each([
+    ['button', () => click('mono')],
+    ['key', () => press('m')],
+  ])('toggles and saves with the %s', async (_name, toggle) => {
+    run();
+    await settle();
+    toggle();
+    expect([isMono(), pressed()]).toEqual([true, 'true']);
+    expect(storage.set).toHaveBeenLastCalledWith({ mono: true });
+    toggle();
+    expect([isMono(), pressed()]).toEqual([false, 'false']);
+    expect(storage.set).toHaveBeenLastCalledWith({ mono: false });
+  });
+  it('measures the new font and refits', () => {
+    run();
+    limit = 16;
+    // The font must already be applied when it is measured.
+    measure.mockImplementationOnce(() => {
+      expect(isMono()).toBe(true);
+      return { fits: ({ size, columns }) => columns === 2 && size <= limit, scrollingColumns: () => 3 };
+    });
+    press('m');
+    expect(measure).toHaveBeenCalledTimes(2);
+    expect(size()).toBe(16);
+  });
+  it('keeps a chosen size', () => {
+    run();
+    press('-');
+    limit = 16;
+    press('m');
+    expect([size(), columns()]).toEqual([19, '3']);
+  });
+  it('restores the saved setting and refits, without changing the theme', async () => {
+    stored = { mono: true };
+    run();
+    limit = 16;
+    await settle();
+    expect([isMono(), size(), isDark()]).toEqual([true, 16, false]);
+  });
+  it('does not let a slow load undo a toggle', async () => {
+    stored = { mono: true };
+    run();
+    press('m');
+    press('m');
+    await settle();
+    expect(isMono()).toBe(false);
+  });
+  it('ignores settings that load after closing', async () => {
+    stored = { mono: true };
+    run();
+    run();
+    await settle();
+    expect(measure).toHaveBeenCalledTimes(1);
+  });
+  it('still works when storage fails', async () => {
+    storage.get.mockRejectedValue(new Error('no'));
+    storage.set.mockRejectedValue(new Error('no'));
+    run();
+    press('m');
+    await settle();
+    expect(isMono()).toBe(true);
+  });
+});
+
 describe('keys', () => {
   it('keeps handled keys from reaching Genius', () => {
     const onKey = vi.fn();

@@ -90,6 +90,9 @@ button:focus-visible {
   line-height: 1.3;
   overflow-wrap: break-word;
 }
+.mono .lyrics {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
 /* A margin, unlike a blank line, disappears at the top of a column. */
 .stanza + .stanza {
   margin-top: 0.9em;
