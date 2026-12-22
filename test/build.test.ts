@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { build } from '../scripts/build.mjs';
-import { DEV_VERSION, isReleaseVersion, stampVersion } from '../scripts/version.mjs';
+import { isReleaseVersion } from '../scripts/version.mjs';
 
 describe('version', () => {
   it.each(['1.0.0', '0.1.0', '10.20.30', '65535.0.0'])('accepts %s', (version) => {
@@ -15,30 +15,28 @@ describe('version', () => {
     'rejects %j',
     (version) => expect(isReleaseVersion(version)).toBe(false),
   );
-  it('stamps a copy of the manifest', () => {
-    const manifest = { name: 'x', version: '0' };
-    expect(stampVersion(manifest, '1.2.3')).toEqual({ name: 'x', version: '1.2.3' });
-    expect(manifest.version).toBe('0');
-  });
-  it('allows the development version but no other invalid one', () => {
-    expect(stampVersion({}, DEV_VERSION)).toEqual({ version: DEV_VERSION });
-    expect(() => stampVersion({}, 'nope')).toThrow('Invalid version');
-  });
-  it('sets the exit code the release workflow relies on', () => {
-    const check = (version: string) => spawnSync(process.execPath, ['scripts/version.mjs', version]).status;
-    expect(check('1.2.3')).toBe(0);
-    expect(check('v1.2.3')).toBe(1);
+  it('is read from the manifest by the command the release workflow runs', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'genius-wrap-'));
+    const run = (version: string) => {
+      const file = join(dir, 'manifest.json');
+      writeFileSync(file, JSON.stringify({ version }));
+      const { status, stdout } = spawnSync(process.execPath, ['scripts/version.mjs', file], { encoding: 'utf8' });
+      return { status, stdout };
+    };
+    expect(run('1.2.3')).toEqual({ status: 0, stdout: '1.2.3\n' });
+    expect(run('v1.2.3')).toEqual({ status: 1, stdout: '' });
+    rmSync(dir, { recursive: true, force: true });
   });
 });
 
 describe('build', () => {
   const outDir = mkdtempSync(join(tmpdir(), 'genius-wrap-'));
   const read = (file: string) => readFileSync(join(outDir, file), 'utf8');
-  beforeAll(() => build({ version: '1.2.3', outDir }));
+  beforeAll(() => build({ outDir }));
   afterAll(() => rmSync(outDir, { recursive: true, force: true }));
 
-  it('writes the release version', () => {
-    expect(JSON.parse(read('manifest.json')).version).toBe('1.2.3');
+  it('ships the manifest unchanged, including its version', () => {
+    expect(read('manifest.json')).toBe(readFileSync('static/manifest.json', 'utf8'));
   });
   it('includes every file the extension names', () => {
     const { background, icons, action } = JSON.parse(read('manifest.json'));
