@@ -75,9 +75,15 @@ To test against a real page, export a HAR of a Genius song page from Chrome DevT
 The logo is `assets/logo.svg`. After changing it, regenerate the icons (needs `rsvg-convert`, from `brew install librsvg`):
 
 ```sh
-for n in 16 32 48 128; do rsvg-convert -w $n -h $n assets/logo.svg -o static/icons/$n.png; done
+for n in 16 32 48; do rsvg-convert -w $n -h $n assets/logo.svg -o static/icons/$n.png; done
+# The Chrome Web Store wants 96px artwork with 16px of transparent padding.
+rsvg-convert -w 96 -h 96 --page-width 128 --page-height 128 --left 16 --top 16 assets/logo.svg -o static/icons/128.png
 ```
+
+Changes reach `main` through pull requests, which are type-checked, tested and built automatically. The `check` job must pass before merging.
 
 ## Release
 
-In GitHub, go to **Actions > Release > Run workflow** and enter a new version such as `1.0.0`. The workflow tests, builds, and publishes a release with the zip attached. The same zip can be uploaded to the Chrome Web Store.
+Change `version` in `static/manifest.json` (such as `1.0.0`) in a pull request and merge it. GitHub Actions then tests, builds, and publishes a release with the zip attached and a list of the commits since the last release. Other manifest changes don't create a release.
+
+If a release fails, fix the problem and use **Actions > Release > Run workflow** to try again. The zip can also be uploaded to the Chrome Web Store.

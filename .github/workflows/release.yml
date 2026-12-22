@@ -1,12 +1,13 @@
 name: Release
 
+# Publishes a release when the version in static/manifest.json changes on main,
+# which happens when a pull request that bumps it is merged.
 on:
+  push:
+    branches: [main]
+    paths: [static/manifest.json]
+  # Retries a release that failed. Does nothing if the version is already out.
   workflow_dispatch:
-    inputs:
-      version:
-        description: Version to release, such as 1.0.0
-        required: true
-        type: string
 
 permissions:
   contents: write
@@ -15,38 +16,46 @@ concurrency: release
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # Release notes need the full history and tags.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
 
       - name: Check version
+        id: version
         run: |
-          node scripts/version.mjs "$VERSION"
-          existing=$(git ls-remote --tags origin "refs/tags/v$VERSION")
+          version=$(node scripts/version.mjs)
+          existing=$(git ls-remote --tags origin "refs/tags/v$version")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
           if [ -n "$existing" ]; then
-            echo "::error::v$VERSION has already been released"
-            exit 1
+            echo "::notice::v$version is already released, so there is nothing to do"
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-
-      - name: Package
-        run: cd dist && zip -r "../genius-wrap-$VERSION.zip" .
+      - name: Test and build
+        if: steps.version.outputs.new == 'true'
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
 
       - name: Publish release
+        if: steps.version.outputs.new == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          (cd dist && zip -r "../genius-wrap-$VERSION.zip" .)
+          node scripts/release-notes.mjs "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" > release-notes.md
           gh release create "v$VERSION" "genius-wrap-$VERSION.zip" \
             --target "$GITHUB_SHA" \
             --title "Genius Wrap $VERSION" \
-            --generate-notes
+            --notes-file release-notes.md
