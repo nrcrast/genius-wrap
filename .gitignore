@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.zip
+*.har
+# Real Genius pages: copyrighted lyrics and browsing data
+fixtures/local/
+.DS_Store

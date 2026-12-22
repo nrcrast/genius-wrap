@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, such as 1.0.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Check version
+        run: |
+          node scripts/version.mjs "$VERSION"
+          existing=$(git ls-remote --tags origin "refs/tags/v$VERSION")
+          if [ -n "$existing" ]; then
+            echo "::error::v$VERSION has already been released"
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+      - name: Package
+        run: cd dist && zip -r "../genius-wrap-$VERSION.zip" .
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" "genius-wrap-$VERSION.zip" \
+            --target "$GITHUB_SHA" \
+            --title "Genius Wrap $VERSION" \
+            --generate-notes
