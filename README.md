@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" alt="" width="96" height="96">
+
 # Genius Wrap
 
 A Chrome extension for singing and playing along with lyrics from [Genius](https://genius.com) without having to scroll.
@@ -69,6 +71,12 @@ npm test
 Load `dist/` with **Load unpacked**. After a change, click reload on `chrome://extensions`.
 
 To test against a real page, export a HAR of a Genius song page from Chrome DevTools and run `node scripts/extract-har.mjs <file.har>`. The result goes in `fixtures/local/`, which git ignores because it holds copyrighted lyrics. The test that uses it expects Dan Reeder's "Maybe" and is skipped if the file is missing.
+
+The logo is `assets/logo.svg`. After changing it, regenerate the icons (needs `rsvg-convert`, from `brew install librsvg`):
+
+```sh
+for n in 16 32 48 128; do rsvg-convert -w $n -h $n assets/logo.svg -o static/icons/$n.png; done
+```
 
 ## Release
 

@@ -50,6 +50,16 @@ describe('build', () => {
     ];
     expect(files.filter((file) => !existsSync(join(outDir, file)))).toEqual([]);
   });
+  it('has PNG icons of the sizes the manifest says', () => {
+    const { icons, action } = JSON.parse(read('manifest.json'));
+    const entries = [...Object.entries<string>(icons), ...Object.entries<string>(action.default_icon)];
+    expect(Object.keys(icons)).toEqual(['16', '32', '48', '128']);
+    for (const [size, file] of entries) {
+      const png = readFileSync(join(outDir, file));
+      expect(png.toString('latin1', 1, 4)).toBe('PNG');
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([Number(size), Number(size)]);
+    }
+  });
   it('asks only for the permissions it needs', () => {
     const manifest = JSON.parse(read('manifest.json'));
     expect(manifest.permissions).toEqual(['activeTab', 'scripting', 'storage']);
